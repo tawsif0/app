@@ -1,0 +1,189 @@
+import { View, Text, Image, TouchableOpacity, Modal, Pressable } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import axios from 'axios';
+import { Ionicons, MaterialIcons, Feather } from '@expo/vector-icons';
+import CustomHeader from '../CustomHeader';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { CommonActions, useNavigation } from '@react-navigation/native';
+import { Switch } from 'react-native';
+import Teacherheader from './Teacherheader';
+const base_url = 'https://genius-backend.arbeittechnology.com';
+
+const Tprofile = () => {
+  const [teacher, setTeacher] = useState(null);
+  const [logoutModalVisible, setLogoutModalVisible] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const navigation = useNavigation();
+  const [notificationEnabled, setNotificationEnabled] = useState(false);
+
+  useEffect(() => {
+    const fetchTeacherData = async () => {
+      try {
+        const teacherData = await AsyncStorage.getItem('teacherData');
+        if (!teacherData) {
+          setError('No teacher data found');
+          setLoading(false);
+          await AsyncStorage.clear();
+          navigation.dispatch(
+            CommonActions.reset({
+              index: 0,
+              routes: [{ name: 'Login' }],
+            })
+          );
+          return;
+        }
+
+        const parsedTeacher = JSON.parse(teacherData);
+        const response = await axios.get(`${base_url}/api/admin/teacher/${parsedTeacher._id}`);
+        
+        if (response.data) {
+          setTeacher(response.data);
+        } else {
+          setError('Teacher data not found');
+          await AsyncStorage.clear();
+          navigation.dispatch(
+            CommonActions.reset({
+              index: 0,
+              routes: [{ name: 'Login' }],
+            })
+          );
+        }
+      } catch (err) {
+        console.error('Error fetching teacher:', err.message);
+        setError(err.message);
+        await AsyncStorage.clear();
+        navigation.dispatch(
+          CommonActions.reset({
+            index: 0,
+            routes: [{ name: 'Login' }],
+          })
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchTeacherData();
+  }, []);
+
+  const handleLogout = async () => {
+    try {
+      await AsyncStorage.clear();
+      setLogoutModalVisible(false);
+      navigation.dispatch(
+        CommonActions.reset({
+          index: 0,
+          routes: [{ name: 'Login' }],
+        })
+      );
+    } catch (error) {
+      console.error('Failed to logout:', error);
+    }
+  };
+
+  if (loading) {
+    return <Text className="text-center mt-10">লোড হচ্ছে...</Text>;
+  }
+
+  if (error || !teacher) {
+    return (
+      <SafeAreaView className="flex-1 bg-white justify-center items-center">
+        <Text className="text-red-500 text-lg">ডেটা লোড করতে সমস্যা হয়েছে</Text>
+        <TouchableOpacity 
+          onPress={() => navigation.navigate('Login')}
+          className="mt-4 bg-yellow-500 px-4 py-2 rounded"
+        >
+          <Text className="text-white">লগইন পেজে ফিরে যান</Text>
+        </TouchableOpacity>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView className="flex-1 bg-white">
+      {/* Header */}
+      <Teacherheader/>
+
+      {/* Profile Image Section */}
+      <View className="w-full h-40 rounded-b-3xl flex items-center justify-center relative overflow-hidden">
+        <View className="items-center">
+          <View className="relative">
+            <Image
+              source={{ uri: `${base_url}/images/${teacher?.profilePic}` }}
+              className="w-[100px] h-[100px] rounded-full border-4 border-white"
+            />
+          </View>
+        </View>
+      </View>
+
+      {/* Profile Info */}
+      <View className="mt-4 items-center">
+        <Text className="text-xl font-bold text-gray-800">{teacher.name}</Text>
+        <Text className="text-sm text-yellow-500 mt-1">{teacher.email}</Text>
+      </View>
+
+      {/* Option List */}
+      <View className="mt-8 px-6 space-y-4">
+        <TouchableOpacity className="flex-row items-center mb-[10px] justify-between bg-white py-4 px-4 rounded-[5px] border border-gray-100" onPress={()=> navigation.navigate('Teditprofile')}>
+          <View className="flex-row items-center space-x-3 flex gap-2">
+            <Ionicons name="person-circle-outline" size={22} color="#fbbf24" />
+            <Text className="text-gray-800 font-medium">প্রোফাইল সম্পাদনা করুন</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color="gray" />
+        </TouchableOpacity>
+
+        <TouchableOpacity className="flex-row items-center mb-[10px] justify-between bg-white py-4 px-4 rounded-[5px] border border-gray-100" onPress={()=> navigation.navigate('Tchangepassword')}>
+          <View className="flex-row items-center space-x-3 flex gap-2">
+            <MaterialIcons name="lock-outline" size={22} color="#fbbf24" />
+            <Text className="text-gray-800 font-medium">পাসওয়ার্ড পরিবর্তন করুন</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color="gray" />
+        </TouchableOpacity>
+
+        {/* Logout Button */}
+        <TouchableOpacity
+          onPress={() => setLogoutModalVisible(true)}
+          className="flex-row items-center mb-[10px] justify-between bg-white py-4 px-4 rounded-[5px] border border-gray-100"
+        >
+          <View className="flex-row items-center space-x-3 flex gap-2">
+            <MaterialIcons name="logout" size={22} color="#ef4444" />
+            <Text className="text-red-500 font-medium">লগআউট</Text>
+          </View>
+        </TouchableOpacity>
+      </View>
+
+      {/* Logout Confirmation Modal */}
+      <Modal
+        visible={logoutModalVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setLogoutModalVisible(false)}
+      >
+        <View className="flex-1 justify-center items-center bg-black/50 px-6">
+          <View className="w-full max-w-md bg-white rounded-2xl p-6 shadow-lg">
+            <Text className="text-xl font-semibold text-gray-800 mb-4 text-center">আপনি কি সত্যিই লগআউট করতে চান?</Text>
+
+            <View className="flex-row flex justify-center gap-[10px] mt-6">
+              <Pressable
+                onPress={() => setLogoutModalVisible(false)}
+                className="bg-gray-300 px-6 py-3 rounded-lg"
+              >
+                <Text className="text-gray-700 font-medium text-center">বাতিল</Text>
+              </Pressable>
+
+              <Pressable
+                onPress={handleLogout}
+                className="bg-red-500 px-6 py-3 rounded-lg"
+              >
+                <Text className="text-white font-semibold text-center">লগআউট</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
+};
+
+export default Tprofile;
